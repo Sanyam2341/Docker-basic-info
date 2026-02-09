@@ -1,0 +1,219 @@
+INSTALLING DOCKER ON EC2
+
+
+1. Update the System
+
+sudo dnf update -y
+* What it does: dnf is the package manager for Amazon Linux. This command checks for the latest security patches and updates for your operating system.
+* The -y flag: This stands for "yes"—it tells the computer to automatically agree to all updates so you don't have to type "y" for every single package.
+
+2. Install Docker
+
+sudo dnf install -y docker
+* What it does: This downloads the Docker engine files and dependencies from the AWS repositories and installs them onto your EC2 disk.
+
+3. Start the Docker Engine
+
+sudo systemctl start docker
+* What it does: Think of this like turning on the engine of a car. The files are installed, but the background process (the "daemon") that actually manages containers isn't running yet until you execute this.
+
+4. Enable Automatic Start
+
+sudo systemctl enable docker
+* What it does: This tells Linux: "If this EC2 instance ever reboots, start the Docker engine automatically." Without this, you'd have to manually start Docker every time you restart the server.
+
+5. Give Yourself Permissions
+
+sudo usermod -aG docker ec2-user
+* What it does: By default, Docker is locked down for security. Only the "root" (admin) user can talk to it. This command adds your current user (ec2-user) to the docker group, giving you "keycard access" to run Docker commands without typing sudo every time.
+
+6. Refresh Your Session
+
+newgrp docker
+* What it does: Linux groups usually only update when you log out and back in. This command "forces" the group change to happen immediately so you can start practicing right away.
+
+
+DOCKER
+
+DOCKER COMMANDS ->
+
+* Docker version: to check version of docker
+* Docker ps: to check all running containers
+* Docker ps -a: to check all containers
+* Docker images: to see all images available
+* Docker run redis: to run a container using the redis image
+* Docker stop 23d: to stop 23d container
+* Docker rm <container_id>: to delete a container
+* Docker container prune: to delete all stopped containers
+* Docker rmi <docker-image>: to delete an image
+* Docker pull nginx:1.14-alpine: to only pull image and not run it
+* Docker run -d —name webapp nginx:1.14-alpine : to run a container with a name in detach mode, detach mode means in background
+* docker inspect <image_name> : to view an image properties
+* docker exec -it <id> cat /etc/os-release : to get in and view os version
+* docker history <image_name>
+* docker image prune -a -> to delete all dangling images
+* Docker history <image_name> -> to see history how a image is build
+
+
+CREATING DOCKER FILE ->
+
+Creating Docker image —>
+
+FROM ubuntu:latest
+# -y is MANDATORY to avoid "Abort" errors in build
+RUN apt-get update && apt-get install -y python3 python3-pip python-is-python3
+RUN pip install flask --break-system-packages
+COPY app.py /opt/app.py
+WORKDIR /opt
+# Map to 0.0.0.0 to listen to the EC2 network
+CMD ["python", "-m", "flask", "run", "--host=0.0.0.0"]
+
+DOCKER IMAGE CREATION
+
+
+FROM ubuntu
+RUN apt-get update
+RUN apt-get install -y python3-pip python-is-python3 
+RUN pip install flask --break-system-packages 
+COPY app.py /opt/app.py 
+WORKDIR /opt
+
+ENTRYPOINT FLASK_APP=/opt/app.py flask run --host=0.0.0.0
+
+* docker build -t my-app:v1 . (The . means "look in this folder").
+* docker tag old-name:tag new-user/repo:tag
+
+DOCKER RUN ->
+
+* docker run -p 38282:8080 --name blue-app kodekloud/simple-webapp:blue -> Run an instance of kodekloud/simple-webapp:blue and name the container blue-app, mapping port 8080 on the container to port 38282 on the host
+* Rename/Tag: docker tag old-name:tag new-user/repo:tag
+* Push to Hub: 1. docker login 2. docker push user/repo:tag
+* The Command: docker run -d -p 8080:8080 -v /home/ec2-user/data:/var/jenkins_home -u root jenkins/jenkins (When running Jenkins or databases, you don't want to lose data when the container stops.)
+* Why -u root? Standard Jenkins images often lack permission to write to your EC2 folders. Using -u root (or fixing folder ownership with chown) solves the "Permission Denied" error you saw.
+
+DOCKER IMAGES ->
+
+* docker run -d --name blue-app -e APP_COLOR=blue -p 38282:8080 kodekloud/simple-webapp : Run a container named blue-app using image kodekloud/simple-webapp and set the environment variable APP_COLOR to blue. Make the application available on port 38282 on the host. The application listens on port 8080
+* docker run -d --name mysql-db -e MYSQL_ROOT_PASSWORD=db_pass123 mysql : to set a environment variable in a container
+* docker build -t webapp-color . : Build a docker image using the Dockerfile and name it webapp-color 
+* Docker build . -f Dockerfile2 -t news : here it will run Dockerfile2 instead of default
+* docker run python:3.6 cat /etc/*release* : to know os of container
+
+DOCKER COMMAND VS ENTRYPOINT ->
+
+* FROM UBUNTU 
+      ENTRYPOINT [“sleep”]
+      CMD [“5”]          -> so this we can run like - docker run ubuntu-sleeper 10.  So it will sleep for 10 seconds instead of 5 , if 10 not mentioned then it will use 5 as default..    SO command at startup = sleep 10
+* Docker run —entrypoint sleep2.0 ubuntu-sleeper 15 .. -> so command at startup = sleep2.0 15
+* ~ ➜  docker run -d ubuntu sleep 1000  -> Run an instance of the ubuntu image to run the sleep 1000 command at startup.
+
+DOCKER COMPOSE ->
+
+To run docker compose file - docker compose up
+
+VERSION 1 ->                 
+
+Docker-compose-version1.yaml.  ——>
+
+redis:
+    Image: redis
+
+db:
+   Image: Postgres:9.4
+
+Vote:
+   Image: voting-app
+   Ports: 
+      - 5000:80
+   Links:
+      - db
+
+Worker:
+   Image: worker-app
+   Links:
+      - db
+      - redid
+
+Result:
+    Image: result-app
+    Ports:
+    - 5001:80
+    Links:
+       - db
+
+
+VERSION 3 ->
+
+version: “3”
+Services:
+  redis:
+      Image: redis
+
+  db:
+     Image: Postgres:9.4
+     Environement:
+         POSTGRES_USER: Postgres
+         POSTGRES_PASSWORD: Postgres
+
+  Vote:
+     Image: voting-app
+     Ports: 
+        - 5000:80
+
+  Worker:
+     Image: worker-app
+
+  Result:
+      Image: result-app
+      Ports:
+      - 5001:80
+
+
+DOCKER REGISTRY
+
+* What is a Docker Registry?  A Docker Registry is a storage and distribution system for named Docker images.
+* By default, the Docker engine interacts with ?    DOCKERHUB
+* DockerHub is a hosted registry solution by Docker Inc
+* Docker login [server] -> to login to self hosted server
+* HOW TO PUSH IMAGES TO REPOSITORY?
+* Run: docker pull nginx:latest then -> docker image tag nginx:latest localhost:5000/nginx:latest  -> and finally push it using docker push localhost:5000/nginx:latest.
+* We will use the same steps for the second image docker pull httpd:latest and then docker image tag httpd:latest localhost:5000/httpd:latest and finally push it using docker push localhost:5000/httpd:latest
+
+
+Docker Engine
+
+The system that runs and manages containers. It has 3 parts:
+* Docker CLI (Client): The command line tool (docker run). It is the Customer placing the order.
+* REST API: The bridge that talks between the Client and the Daemon. It is the Waiter.
+* Docker Daemon (dockerd): The background process that actually builds, runs, and distributes containers. It is the Chef.
+
+Namespaces
+
+The technology that provides Isolation (keeping containers separate).
+* Concept: Like "Magic Bubbles" or "Parallel Universes."
+* Function: Ensures a container thinks it is the only thing running on the computer.
+* Examples:
+    * PID Namespace: The container thinks its process is ID #1 (The Boss), even if it's #500 on the real host.
+    * Network Namespace: The container gets its own IP address and ports (e.g., Port 80), so it doesn't clash with others.
+
+
+VOLUME
+ 
+* /var/lib/docker -> path where docker keeps data
+* docker run -d --name mysql-db -v /opt/data:/var/lib/mysql  -e MYSQL_ROOT_PASSWORD=db_pass123 mysql -> since my sql stores data at /var/lib/mysql, so now if container is deleted then we can get data backup at /opt/data
+
+NETWORK
+
+*  identify the number of networks that exist on this system. -> docker network ls
+* We just ran a container named alpine-1. Identify the network it is attached to. -> docker inspect alpine-1
+* What is the subnet configured on bridge network? -> docker network inspect bridge 
+* docker run -d --name alpine-2 --network=none alpine -> Run a container named alpine-2 using the alpine image and attach it to the none network. 
+* Create a new network named wp-mysql-network using the bridge driver. Allocate subnet 182.18.0.0/24. Configure Gateway 182.18.0.1 -> Run the command: docker network create --driver bridge --subnet 182.18.0.0/24 --gateway 182.18.0.1 wp-mysql-network.    Inspect the created network by docker network inspect wp-mysql-network
+* OR - docker network create --driver=bridge --subnet=182.18.0.0/24 --gateway=182.18.0.1 wp-mysql-network
+
+DOCKER SWARM 
+
+* WE use docker service
+* Docker service create —replica=3 my-web-server
+* Docker service create —replica=3 -p 8080:80 my-web-server
+
